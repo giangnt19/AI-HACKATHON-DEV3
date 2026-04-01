@@ -1,0 +1,40 @@
+# Mạng tj-proxy-net: dùng chung với backend / nginx (../deploy/docker-compose.nginx.yml).
+# external: true — mạng phải tồn tại (backend/nginx compose tạo, hoặc: docker network create tj-proxy-net).
+# deploy_frontend_to_server.bat trên server sẽ tạo mạng nếu chưa có.
+services:
+  frontend:
+    image: trading-frontend
+    container_name: trading-frontend
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        # Next.js cần NEXT_PUBLIC_* ở cả build-time (client bundle)
+        # và runtime (một số route handler đọc process.env).
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8080/api/v1}
+        NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-http://localhost}
+    ports:
+      # Nginx chiếm :80/:443; frontend chỉ bind localhost:3000 để Nginx reverse proxy.
+      - "127.0.0.1:3000:3000"
+    environment:
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8080/api/v1}
+      NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-http://localhost}
+      # OAuth redirect_uri / callback: đọc runtime trong Route Handler (không bake như NEXT_PUBLIC_*).
+      APP_PUBLIC_URL: ${APP_PUBLIC_URL:-${NEXT_PUBLIC_APP_URL:-http://localhost:3000}}
+      NEXT_PUBLIC_IMPORT_MAX_FILE_SIZE_MB: ${NEXT_PUBLIC_IMPORT_MAX_FILE_SIZE_MB:-10}
+      # POST /api/v1/auth/google tới Java — bắt buộc; tên host = container backend trên tj-proxy-net (vd trading-backend hoặc backend).
+      BACKEND_INTERNAL_URL: ${BACKEND_INTERNAL_URL:-http://trading-backend:8080}
+      # Google OAuth (nếu app có dùng)
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      # Các biến này được Dockerfile/Next dùng khi chạy server.js
+      PORT: 3000
+      HOSTNAME: 0.0.0.0
+    networks:
+      - default
+      - tj-proxy-net
+    restart: unless-stopped
+
+networks:
+  tj-proxy-net:
+    external: true

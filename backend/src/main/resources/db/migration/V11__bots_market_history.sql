@@ -1,0 +1,45 @@
+CREATE TABLE IF NOT EXISTS bots_market_history (
+    id BIGSERIAL PRIMARY KEY,
+    bot_id UUID NOT NULL REFERENCES bots(id) ON DELETE CASCADE,
+    bot_name VARCHAR(100),
+    pair VARCHAR(20),
+    timeframe VARCHAR(10),
+    preset VARCHAR(20),
+    captured_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    captured_minute TIMESTAMP NOT NULL,
+    signal VARCHAR(20),
+    decision_candidate VARCHAR(20),
+    executed BOOLEAN,
+    block_flag BOOLEAN,
+    block_category VARCHAR(50),
+    no_trade_because TEXT,
+    trade_filters JSONB,
+    no_trade_reasons JSONB,
+    price NUMERIC(18, 5),
+    ema_fast NUMERIC(18, 5),
+    ema_slow NUMERIC(18, 5),
+    rsi NUMERIC(8, 2),
+    atr NUMERIC(18, 5),
+    adx NUMERIC(8, 2),
+    adx_threshold NUMERIC(8, 2),
+    entry_zone_lo NUMERIC(18, 5),
+    entry_zone_hi NUMERIC(18, 5),
+    entry_price NUMERIC(18, 5),
+    stop_loss NUMERIC(18, 5),
+    take_profit NUMERIC(18, 5),
+    rr_ratio NUMERIC(8, 2),
+    min_rr_required NUMERIC(8, 2),
+    confidence VARCHAR(20),
+    setup_state VARCHAR(20),
+    setup_state_reason TEXT,
+    strategy_type VARCHAR(20),
+    entry_speed VARCHAR(20),
+    role VARCHAR(20),
+    raw_data JSONB,
+    CONSTRAINT uq_market_history_minute UNIQUE (bot_id, pair, timeframe, captured_minute)
+);
+
+CREATE INDEX IF NOT EXISTS idx_bots_market_history_bot_id ON bots_market_history(bot_id);
+CREATE INDEX IF NOT EXISTS idx_bots_market_history_captured_at ON bots_market_history(captured_at);
+CREATE INDEX IF NOT EXISTS idx_bots_market_history_pair_tf ON bots_market_history(pair, timeframe);
+CREATE INDEX IF NOT EXISTS idx_bots_market_history_block_flag ON bots_market_history(block_flag);

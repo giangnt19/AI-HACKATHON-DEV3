@@ -1,0 +1,39 @@
+version: "3.9"
+# Mạng tj-proxy-net: dùng chung với frontend / nginx (deploy/docker-compose.nginx.yml) khi tách compose.
+
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: trading-backend
+    container_name: trading-backend
+    ports:
+      # Không public backend ra Internet; chỉ cho host/nginx truy cập nội bộ.
+      - "127.0.0.1:${BACKEND_PORT:-8080}:8080"
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      # Backend compose chạy độc lập với DB (db chạy qua docker-compose-db.yml riêng).
+      # Mặc định trỏ tới PostgreSQL ở cổng 5432 trên host machine.
+      DATABASE_URL: ${DATABASE_URL:-jdbc:postgresql://${DB_HOST:-host.docker.internal}:5432/${POSTGRES_DB:-trading_journal}?currentSchema=trading_journal}
+      DATABASE_USERNAME: ${POSTGRES_USER:-admin}
+      DATABASE_PASSWORD: ${POSTGRES_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET min 32 chars in .env}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000}
+
+      # Bot Trade service (optional - only used when user starts/stops bot)
+      BOT_TRADE_API_URL: ${BOT_TRADE_API_URL:-http://localhost:8765}
+      BOT_TRADE_AGENT_SECRET: ${BOT_TRADE_AGENT_SECRET:-}
+      BACKEND_HISTORY_URL: ${BACKEND_HISTORY_URL:-http://localhost:8080}
+    # Giúp host.docker.internal resolve được trên Docker Engine (Linux).
+    # Nếu bạn dùng Docker Desktop có thể bỏ phần này.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    networks:
+      - default
+      - tj-proxy-net
+    restart: unless-stopped
+
+networks:
+  tj-proxy-net:
+    name: tj-proxy-net
